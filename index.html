@@ -1,0 +1,170 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weather — Live Forecast</title>
+<style>
+*{box-sizing:border-box;font-family:Inter,system-ui,sans-serif}
+:root{--bg:#101826;--panel:rgba(24,34,52,.82);--panel2:rgba(38,52,78,.75);--line:rgba(140,175,220,.25);--text:#f2f7ff;--muted:#a9bdd6;--accent:#ff8a5c;--sage:#5fd68b;--slate:#57b6ff;--gold:#ffd166}
+body{margin:0;height:100vh;overflow:hidden;background:var(--bg);color:var(--text);overflow-x:hidden;transition:background 1.2s}
+.sky{position:fixed;inset:0;pointer-events:none;transition:opacity 1.2s}
+.orb{position:absolute;border-radius:50%;filter:blur(80px);opacity:.4;animation:drift 16s ease-in-out infinite}
+@keyframes drift{0%,100%{transform:translate(0,0)}50%{transform:translate(60px,35px)}}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes rain{from{transform:translateY(-12vh)}to{transform:translateY(112vh)}}
+.sun{position:absolute;top:6%;right:9%;width:130px;height:130px;border-radius:50%;background:radial-gradient(circle,#fff3b0,#ffd166 55%,rgba(255,209,102,0) 72%);animation:sunPulse 4s ease-in-out infinite}
+@keyframes sunPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
+.moon{position:absolute;top:7%;right:10%;width:84px;height:84px;border-radius:50%;background:radial-gradient(circle at 38% 38%,#ffffff,#dbe7ff 60%,#aebfe0);box-shadow:0 0 70px 22px rgba(190,210,255,.35);animation:drift 9s ease-in-out infinite}
+.star{position:absolute;border-radius:50%;background:#fff;animation:twinkle 2.4s ease-in-out infinite}
+@keyframes twinkle{0%,100%{opacity:.25}50%{opacity:1}}
+.cloud{position:absolute;animation:cloudMove linear infinite;opacity:.92}
+.cloud i{display:block;background:linear-gradient(180deg,#ffffff,#cfdff2);border-radius:999px;position:relative}
+.cloud i:before,.cloud i:after{content:'';position:absolute;background:inherit;border-radius:50%}
+.cloud.dark i{background:linear-gradient(180deg,#7d8aa0,#4c5a72)}
+@keyframes cloudMove{from{transform:translateX(-32vw)}to{transform:translateX(118vw)}}
+.fogband{position:absolute;left:-20%;width:140%;height:90px;background:linear-gradient(90deg,transparent,rgba(225,235,245,.5),transparent);filter:blur(16px);animation:fogMove 11s ease-in-out infinite alternate}
+@keyframes fogMove{from{transform:translateX(-6%)}to{transform:translateX(6%)}}
+.flake{position:absolute;top:-4vh;color:#fff;animation:snowFall linear infinite}
+@keyframes snowFall{to{transform:translateY(112vh) translateX(46px) rotate(300deg)}}
+.bolt{position:absolute;font-size:54px;animation:flash 3.2s infinite;filter:drop-shadow(0 0 18px #ffe66d)}
+@keyframes flash{0%,88%,100%{opacity:0}90%,94%{opacity:1}92%{opacity:.25}}
+.rainbow{position:absolute;right:4%;bottom:8%;width:340px;height:170px;border-radius:340px 340px 0 0;background:radial-gradient(ellipse at bottom,transparent 52%,rgba(255,107,107,.5) 53%,rgba(255,209,102,.5) 60%,rgba(95,214,139,.5) 67%,rgba(87,182,255,.5) 74%,transparent 82%);animation:rise 1.2s both}
+.drop{position:absolute;top:0;width:1.5px;height:64px;background:linear-gradient(transparent,rgba(168,194,218,.55));animation:rain linear infinite}
+.wrap{max-width:1240px;height:100vh;margin:auto;padding:16px 20px 10px;position:relative;display:flex;flex-direction:column}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;animation:rise .6s both}
+h1{font-size:26px;margin:0}.sub{color:var(--muted);font-size:13.5px;margin-top:4px}
+.search{display:flex;gap:9px;position:relative}
+input{padding:12px 16px;border-radius:13px;border:1px solid var(--line);background:var(--panel);color:var(--text);width:260px;outline:none;transition:.2s}
+input:focus{border-color:var(--accent)}
+button{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:10px 15px;border-radius:13px;font-weight:600;cursor:pointer;transition:.2s}
+button:hover{transform:translateY(-1px)}button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.suggest{position:absolute;top:52px;left:0;width:320px;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;z-index:9;box-shadow:0 24px 50px rgba(0,0,0,.5)}
+.suggest div{padding:12px 15px;cursor:pointer;font-size:14px}.suggest div:hover{background:var(--panel2)}
+.suggest small{color:var(--muted)}
+.layout{display:grid;grid-template-columns:1.55fr 1fr;gap:16px;margin-top:14px;flex:1;min-height:0}@media(max-width:850px){body{overflow:auto;height:auto}.wrap{height:auto}.layout{grid-template-columns:1fr}.hours{grid-template-columns:repeat(6,1fr)}}
+.card{background:rgba(30,33,38,.88);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:19px;padding:24px;animation:rise .6s both}
+.big{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px}
+.city{font-size:22px;font-weight:700}.cond{color:var(--muted);margin-top:4px}
+.temp{font-size:clamp(52px,9vh,84px);font-weight:800;letter-spacing:-3px;line-height:1;margin:14px 0 4px}
+.icon{font-size:clamp(44px,8vh,68px);animation:drift 5s ease-in-out infinite}
+.feels{color:var(--muted);font-size:14.5px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.stat{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px 13px}
+.stat span{color:var(--muted);font-size:11.5px;letter-spacing:.6px;text-transform:uppercase}
+.stat b{display:block;font-size:19px;margin-top:5px}
+h3{margin:0 0 15px;font-size:15.5px}
+.hours{display:grid;grid-template-columns:repeat(12,1fr);gap:8px}
+.hour{text-align:center;background:var(--panel2);border:1px solid var(--line);border-radius:13px;padding:9px 3px;animation:rise .45s both}
+.hour .ic{font-size:23px;margin:7px 0}.hour small{color:var(--muted)}
+.dayrow{display:flex;align-items:center;gap:11px;padding:7.5px 2px;border-bottom:1px solid var(--line);animation:rise .45s both}
+.dayrow:last-child{border:0}.dayrow .dn{width:86px;font-weight:600}.dayrow .ic{font-size:21px}
+.range{flex:1;height:7px;background:#191c20;border-radius:20px;position:relative}
+.fill{position:absolute;height:100%;border-radius:20px;background:linear-gradient(90deg,var(--slate),var(--gold),var(--accent));transition:all 1s}
+.dayrow .tt{width:96px;text-align:right;font-variant-numeric:tabular-nums}.dayrow .tt small{color:var(--muted)}
+.sun{display:flex;justify-content:space-between;margin-top:6px;color:var(--muted);font-size:13.5px}
+.note{color:var(--muted);font-size:13px;margin-top:16px;text-align:center}
+.loader{width:42px;height:42px;border:4px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin:70px auto}
+.toggle{display:flex;gap:6px}.toggle button{padding:9px 13px}.toggle button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+</style></head><body>
+<div class="sky" id="sky"></div>
+<div class="wrap">
+<header><div><h1>Weather</h1><p class="sub">Live forecast · Open-Meteo data</p></div>
+<div class="search"><input id="q" placeholder="Search city… (e.g. Chattogram)" autocomplete="off">
+<button class="primary" onclick="searchCity()">Search</button>
+<button onclick="locate()" title="Use my location">◎</button>
+<div class="toggle"><button id="cBtn" class="on" onclick="setUnit('c')">°C</button><button id="fBtn" onclick="setUnit('f')">°F</button></div>
+<div class="suggest" id="suggest" style="display:none"></div></div></header>
+<div id="app"><div class="loader"></div></div>
+<div style="display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-top:10px;align-items:center"><span style="color:var(--muted);font-size:12.5px">Preview:</span>
+<button onclick="preview(0,1)">☀️ Sunny</button><button onclick="preview(2,1)">⛅ Cloudy</button>
+<button onclick="preview(63,1)">🌧️ Rain</button><button onclick="preview(95,1)">⛈️ Storm</button>
+<button onclick="preview(45,1)">🌫️ Fog</button><button onclick="preview(73,1)">❄️ Snow</button>
+<button onclick="preview(0,0)">🌙 Night</button></div>
+</div>
+<script>
+let unit='c',place={name:'Dhaka',country:'Bangladesh',lat:23.8103,lon:90.4125},data=null;
+const W={0:['Clear sky','☀️'],1:['Mostly clear','🌤️'],2:['Partly cloudy','⛅'],3:['Overcast','☁️'],45:['Fog','🌫️'],48:['Fog','🌫️'],51:['Light drizzle','🌦️'],53:['Drizzle','🌦️'],55:['Drizzle','🌧️'],61:['Light rain','🌦️'],63:['Rain','🌧️'],65:['Heavy rain','🌧️'],71:['Snow','🌨️'],73:['Snow','❄️'],75:['Heavy snow','❄️'],80:['Rain showers','🌦️'],81:['Rain showers','🌧️'],82:['Violent showers','⛈️'],95:['Thunderstorm','⛈️'],96:['Thunderstorm','⛈️'],99:['Thunderstorm','⛈️']};
+const w=c=>W[c]||['—','🌡️'];
+const T=v=>unit==='c'?Math.round(v)+'°':Math.round(v*9/5+32)+'°';
+async function load(){
+ app.innerHTML='<div class="loader"></div>';
+ let u=`https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure&hourly=temperature_2m,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,uv_index_max&timezone=auto&forecast_days=7`;
+ try{let ctl=new AbortController();setTimeout(()=>ctl.abort(),6000);
+ data=await(await fetch(u,{signal:ctl.signal})).json();render();}
+ catch(e){app.innerHTML='<div class="card" style="text-align:center;padding:44px"><div style="font-size:44px">🌦️</div><h3 style="margin:12px 0 6px">Live data load hocche na</h3><p style="color:var(--muted)">Preview window theke internet API block hote pare. File ta download kore Chrome e khulle live weather ashbe. Niche Dhaka er demo dekhacche.</p><button class="primary" onclick="demo()">Demo dekho</button> <button onclick="load()">Abar try koro</button></div>';}
+}
+function skyFX(code,isDay){
+ let rainy=[51,53,55,61,63,65,80,81,82,95,96,99].includes(code),storm=[95,96,99].includes(code),
+ foggy=[45,48].includes(code),snowy=[71,73,75].includes(code),cloudy=[1,2,3].includes(code)||rainy||foggy;
+ document.body.style.background=isDay?(rainy?'linear-gradient(180deg,#33506e,#16283e)':foggy?'linear-gradient(180deg,#7e93a8,#46586c)':'linear-gradient(180deg,#2f7fc4,#7fc4ee 55%,#cfeeff)'):'linear-gradient(180deg,#060b1d,#12233f 60%,#1d3355)';
+ let h='';
+ if(isDay&&!rainy&&!foggy)h+='<div class="sun"></div>';
+ if(!isDay){h+='<div class="moon"></div>';for(let i=0;i<70;i++)h+=`<div class="star" style="left:${Math.random()*100}%;top:${Math.random()*62}%;width:${1.5+Math.random()*2.5}px;height:${1.5+Math.random()*2.5}px;animation-delay:${-Math.random()*2.4}s"></div>`;}
+ if(cloudy){let n=code===3||rainy?8:5;for(let i=0;i<n;i++){let w=130+Math.random()*170;
+  h+=`<div class="cloud ${rainy||code===3?'dark':''}" style="top:${2+Math.random()*30}%;animation-duration:${46+Math.random()*44}s;animation-delay:${-Math.random()*60}s"><i style="width:${w}px;height:${w*.32}px"></i></div>`;}}
+ if(rainy)for(let i=0;i<80;i++)h+=`<div class="drop" style="left:${Math.random()*100}%;animation-duration:${.55+Math.random()*.65}s;animation-delay:${-Math.random()*2}s"></div>`;
+ if(storm)h+='<div class="bolt" style="left:22%;top:16%">⚡</div><div class="bolt" style="left:66%;top:10%;animation-delay:-1.6s">⚡</div>';
+ if(foggy)for(let i=0;i<6;i++)h+=`<div class="fogband" style="top:${12+i*15}%;animation-delay:${-i*1.7}s"></div>`;
+ if(snowy)for(let i=0;i<70;i++)h+=`<div class="flake" style="left:${Math.random()*100}%;font-size:${9+Math.random()*15}px;animation-duration:${5+Math.random()*6}s;animation-delay:${-Math.random()*8}s">❄</div>`;
+ if(code===1||code===2)h+='<div class="rainbow"></div>';
+ sky.innerHTML=h;
+}
+function preview(code,isDay){demo();data.current.weather_code=code;data.current.is_day=isDay;render()}
+function render(){
+ let c=data.current,d=data.daily,h=data.hourly,[label,icon]=w(c.weather_code);
+ skyFX(c.weather_code,c.is_day);
+ let hi=Math.max(...d.temperature_2m_max),lo=Math.min(...d.temperature_2m_min);
+ let nowH=Math.max(0,h.time.findIndex(t=>t>=c.time.slice(0,13))),hours='';
+ for(let i=0;i<12;i++){let idx=nowH+i;if(idx>=h.time.length)break;let t=new Date(h.time[idx]);
+  hours+=`<div class="hour" style="animation-delay:${i*35}ms"><small>${i===0?'Now':t.toLocaleTimeString('en',{hour:'numeric'})}</small><div class="ic">${w(h.weather_code[idx])[1]}</div><b>${T(h.temperature_2m[idx])}</b><br><small>💧${h.precipitation_probability[idx]??0}%</small></div>`;}
+ let days=d.time.map((t,i)=>{let dt=new Date(t+'T12:00'),left=((d.temperature_2m_min[i]-lo)/(hi-lo)*100),wid=((d.temperature_2m_max[i]-d.temperature_2m_min[i])/(hi-lo)*100);
+  return `<div class="dayrow" style="animation-delay:${i*60}ms"><span class="dn">${i===0?'Today':dt.toLocaleDateString('en',{weekday:'short'})}</span><span class="ic">${w(d.weather_code[i])[1]}</span><span style="color:var(--muted);font-size:12.5px;width:52px">💧${d.precipitation_probability_max[i]??0}%</span><div class="range"><div class="fill" style="left:${left}%;width:${wid}%"></div></div><span class="tt"><small>${T(d.temperature_2m_min[i])}</small> ${T(d.temperature_2m_max[i])}</span></div>`}).join('');
+ let dirs=['N','NE','E','SE','S','SW','W','NW'],dir=dirs[Math.round(c.wind_direction_10m/45)%8];
+ app.innerHTML=`<div class="layout">
+ <section>
+  <div class="card"><div class="big"><div><div class="city">${place.name}${place.country?', '+place.country:''}</div><div class="cond">${label} · ${c.is_day?'Daytime':'Night'}</div>
+  <div class="temp">${T(c.temperature_2m)}</div><div class="feels">Feels like ${T(c.apparent_temperature)} · H ${T(d.temperature_2m_max[0])} / L ${T(d.temperature_2m_min[0])}</div></div><div class="icon">${icon}</div></div>
+  <div class="stats">
+   <div class="stat"><span>Humidity</span><b>${c.relative_humidity_2m}%</b></div>
+   <div class="stat"><span>Wind</span><b>${Math.round(c.wind_speed_10m)} km/h ${dir}</b></div>
+   <div class="stat"><span>Pressure</span><b>${Math.round(c.surface_pressure)} hPa</b></div>
+   <div class="stat"><span>Rain chance</span><b>${d.precipitation_probability_max[0]??0}%</b></div>
+   <div class="stat"><span>UV index</span><b>${d.uv_index_max[0]}</b></div>
+   <div class="stat"><span>Updated</span><b>${c.time.slice(11,16)}</b></div>
+  </div></div>
+  <div class="card" style="margin-top:18px"><h3>Next 12 hours</h3><div class="hours">${hours}</div></div>
+ </section>
+ <aside><div class="card"><h3>7-day forecast</h3>${days}
+ <div class="sun"><span>🌅 Sunrise ${d.sunrise[0].slice(11)}</span><span>🌇 Sunset ${d.sunset[0].slice(11)}</span></div></div></aside>
+ </div>`;
+}
+let timer,results=[],hi=-1;
+q.addEventListener('input',()=>{clearTimeout(timer);hi=-1;timer=setTimeout(async()=>{
+ let v=q.value.trim();if(v.length<2){suggest.style.display='none';return}
+ suggest.innerHTML='<div><small>Searching…</small></div>';suggest.style.display='block';
+ try{let r=await(await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(v)}&count=6&language=en`)).json();
+ results=r.results||[];
+ suggest.innerHTML=results.length?results.map((x,i)=>`<div data-i="${i}" onmouseenter="hi=${i};paint()" onclick="pickIdx(${i})">📍 ${x.name} <small>${x.admin1?x.admin1+', ':''}${x.country||''}</small></div>`).join(''):'<div><small>No city found — spelling check koro</small></div>';
+ }catch(e){suggest.innerHTML='<div><small>Search kaj kortese na — Chrome e khulle live hobe</small></div>'}
+ suggest.style.display='block';},300)});
+function paint(){[...suggest.children].forEach((el,i)=>el.style.background=i===hi?'var(--panel2)':'')}
+function pickIdx(i){let x=results[i];if(x)pick({name:x.name,country:x.country||'',lat:x.latitude,lon:x.longitude})}
+q.addEventListener('keydown',e=>{
+ if(e.key==='ArrowDown'){e.preventDefault();hi=Math.min(hi+1,results.length-1);paint()}
+ else if(e.key==='ArrowUp'){e.preventDefault();hi=Math.max(hi-1,0);paint()}
+ else if(e.key==='Enter'){if(hi>=0)pickIdx(hi);else searchCity()}
+ else if(e.key==='Escape')suggest.style.display='none'});
+function pick(p){place=p;suggest.style.display='none';q.value='';load()}
+async function searchCity(){if(!q.value.trim()){q.focus();return}
+ try{let r=await(await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q.value.trim())}&count=1&language=en`)).json();
+ if(r.results&&r.results[0])pick({name:r.results[0].name,country:r.results[0].country||'',lat:r.results[0].latitude,lon:r.results[0].longitude});
+ else{suggest.innerHTML='<div><small>No city found — spelling check koro</small></div>';suggest.style.display='block'}}
+ catch(e){suggest.innerHTML='<div><small>Search kaj kortese na — Chrome e khulle live hobe</small></div>';suggest.style.display='block'}}
+document.addEventListener('click',e=>{if(!e.target.closest('.search'))suggest.style.display='none'});
+function locate(){if(!navigator.geolocation){alert('Location supported na');return}
+ navigator.geolocation.getCurrentPosition(async p=>{place={name:'My location',country:'',lat:p.coords.latitude,lon:p.coords.longitude};
+  try{let r=await(await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${place.lat}&longitude=${place.lon}&localityLanguage=en`)).json();
+  if(r.city||r.locality){place.name=r.city||r.locality;place.country=r.countryName||''}}catch(e){}
+  load()},()=>alert('Location permission dau, nahole city search koro'))}
+function setUnit(u){unit=u;cBtn.classList.toggle('on',u==='c');fBtn.classList.toggle('on',u==='f');if(data)render()}
+function demo(){let h=new Date().getHours();data={current:{time:new Date().toISOString().slice(0,16),temperature_2m:24,relative_humidity_2m:68,apparent_temperature:25,is_day:0,weather_code:2,wind_speed_10m:9,wind_direction_10m:45,surface_pressure:1014},hourly:{time:Array.from({length:48},(_,i)=>new Date(Date.now()+i*36e5).toISOString()),temperature_2m:Array.from({length:48},(_,i)=>23+Math.round(4*Math.sin(i/4))),weather_code:Array(48).fill(2),precipitation_probability:Array(48).fill(10)},daily:{time:Array.from({length:7},(_,i)=>new Date(Date.now()+i*864e5).toISOString().slice(0,10)),weather_code:[2,1,61,2,0,1,2],temperature_2m_max:[29,30,27,29,31,30,29],temperature_2m_min:[19,20,20,19,18,19,20],sunrise:['2026-12-22T06:38'],sunset:['2026-12-22T17:22'],precipitation_probability_max:[10,10,70,20,0,10,10],uv_index_max:[6]}};render()}
+load();
+</script></body></html>
